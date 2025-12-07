@@ -1,0 +1,11 @@
+# Test Dockerfile
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Copy all files for testing
+COPY package.json ./
+COPY src/ ./src/
+
+# Run tests
+CMD ["npm", "test"]

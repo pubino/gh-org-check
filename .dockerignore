@@ -1,0 +1,32 @@
+# Git
+.git
+.gitignore
+
+# Environment files
+.env
+.env.*
+
+# Documentation
+README.md
+*.md
+
+# Azure Function (separate deployment)
+azure-function/
+
+# Google Apps Script (not needed in Docker)
+google-apps-script/
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test files (for production image)
+*.test.js
+
+# Docker files
+Dockerfile*
+docker-compose*.yml

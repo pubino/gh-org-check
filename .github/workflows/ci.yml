@@ -1,0 +1,136 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test:
+    name: Test (Node.js ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        node-version: ['20', '22']
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts 2>/dev/null || npm install --ignore-scripts
+
+      - name: Run tests
+        run: npm test
+
+      - name: Run tests with coverage
+        run: npm run test:coverage
+        continue-on-error: true
+
+  test-docker:
+    name: Test (Docker)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build test image
+        run: docker build -t gh-org-check-test -f Dockerfile.test .
+
+      - name: Run tests in Docker
+        run: docker run --rm gh-org-check-test
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Check for syntax errors
+        run: |
+          node --check src/github.js
+          node --check src/github-app.js
+          node --check src/server.js
+          node --check azure-function/verify-member/index.js
+
+  build-docker:
+    name: Build Production Image
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build production image
+        run: docker build -t gh-org-check:${{ github.sha }} .
+
+      - name: Verify image runs
+        run: |
+          docker run -d --name test-container \
+            -e GITHUB_ORG=test-org \
+            -e API_SECRET=test-secret \
+            -e GITHUB_TOKEN=test-token \
+            -p 3000:3000 \
+            gh-org-check:${{ github.sha }}
+
+          # Wait for startup
+          sleep 3
+
+          # Health check
+          curl -f http://localhost:3000/health || exit 1
+
+          # Cleanup
+          docker stop test-container
+          docker rm test-container
+
+  security:
+    name: Security Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for secrets in code
+        run: |
+          # Simple check for common secret patterns
+          if grep -rE "(ghp_[a-zA-Z0-9]{36}|github_pat_[a-zA-Z0-9_]{22,})" --include="*.js" --include="*.json" .; then
+            echo "::error::Potential GitHub token found in code"
+            exit 1
+          fi
+
+          if grep -rE "-----BEGIN (RSA |EC )?PRIVATE KEY-----" --include="*.js" --include="*.json" . 2>/dev/null | grep -v "test" | grep -v ".example"; then
+            echo "::error::Potential private key found in code"
+            exit 1
+          fi
+
+          echo "No secrets detected"
+
+      - name: Check for vulnerable patterns
+        run: |
+          # Check for eval usage
+          if grep -rE "eval\s*\(" --include="*.js" src/; then
+            echo "::warning::eval() usage detected - review for security"
+          fi
+
+          # Check for command injection risks
+          if grep -rE "child_process|exec\s*\(|spawn\s*\(" --include="*.js" src/; then
+            echo "::warning::Shell execution detected - review for injection risks"
+          fi
+
+          echo "Security scan complete"

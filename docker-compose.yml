@@ -1,0 +1,31 @@
+services:
+  # Development server
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - GITHUB_TOKEN=${GITHUB_TOKEN}
+      - GITHUB_ORG=${GITHUB_ORG}
+      - API_SECRET=${API_SECRET}
+      - REQUIRE_PUBLIC_MEMBERSHIP=${REQUIRE_PUBLIC_MEMBERSHIP:-false}
+    env_file:
+      - .env
+    restart: unless-stopped
+
+  # Test runner
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    environment:
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-test-token}
+      - GITHUB_ORG=${GITHUB_ORG:-test-org}
+      - API_SECRET=${API_SECRET:-test-secret}
+      - REQUIRE_PUBLIC_MEMBERSHIP=false
+    env_file:
+      - path: .env
+        required: false

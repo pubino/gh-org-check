@@ -1,0 +1,20 @@
+{
+  "name": "gh-org-check",
+  "version": "1.0.0",
+  "description": "GitHub organization membership verification API for Google Forms",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test src/github.test.js src/server.test.js src/github-app.test.js src/auth.test.js",
+    "test:coverage": "node --test --experimental-test-coverage src/**/*.test.js",
+    "docker:dev": "docker-compose up",
+    "docker:test": "docker-compose run --rm test",
+    "docker:build": "docker build -t gh-org-check ."
+  },
+  "keywords": ["github", "organization", "verification", "google-forms", "azure-functions"],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
